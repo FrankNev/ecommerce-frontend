@@ -10,14 +10,14 @@ import { Input } from '@/components/ui/input';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Store } from 'lucide-react';
 
 const STATUS_LABELS = {
-  pending:   { label: 'Pendiente',  variant: 'secondary' },
+  pending: { label: 'Pendiente', variant: 'secondary' },
   confirmed: { label: 'Confirmado', variant: 'default' },
-  shipped:   { label: 'Enviado',    variant: 'outline' },
-  delivered: { label: 'Entregado',  variant: 'default' },
-  cancelled: { label: 'Cancelado',  variant: 'destructive' },
+  shipped: { label: 'Enviado', variant: 'outline' },
+  delivered: { label: 'Entregado', variant: 'default' },
+  cancelled: { label: 'Cancelado', variant: 'destructive' },
 };
 
 export default function AdminOrders() {
@@ -63,11 +63,26 @@ export default function AdminOrders() {
     }
   };
 
-  const filteredOrders = orders.filter(order => {
-    const term = searchOrder.toLowerCase();
+  const filteredOrders = orders.filter((order) => {
+    if (!searchOrder) return true;
+
+    const search = searchOrder.toLowerCase().trim();
+    const sd = order.shipping_data || {};
+
+    const nombre = (sd.contact?.nombre || sd.nombre || '').toLowerCase();
+    const apellido = (sd.contact?.apellido || sd.apellido || '').toLowerCase();
+    const email = (order.user_email || sd.contact?.email || sd.email || '').toLowerCase();
+    const telefono = (sd.contact?.telefono || sd.telefono || '').toLowerCase();
+    const dni = (sd.contact?.dni || sd.dni || '').toLowerCase();
+    const orderId = order.id.toString();
+
     return (
-      order.id.toString().includes(term) ||
-      order.user_email.toLowerCase().includes(term)
+      orderId.includes(search) ||
+      nombre.includes(search) ||
+      apellido.includes(search) ||
+      email.includes(search) ||
+      telefono.includes(search) ||
+      dni.includes(search)
     );
   });
 
@@ -81,7 +96,7 @@ export default function AdminOrders() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <CardTitle>Órdenes ({orders.length})</CardTitle>
           <Input
-            placeholder="Buscar por número o email..."
+            placeholder="Ingrese DNI, nombre, apellido o email "
             value={searchOrder}
             onChange={(e) => setSearchOrder(e.target.value)}
             className="max-w-xs"
@@ -97,7 +112,7 @@ export default function AdminOrders() {
           <div className="space-y-3">
             {filteredOrders.map(order => (
               <div key={order.id} className="border border-gray-200 rounded-md">
-                {/* Fila de resumen */}
+                {/* Resumen */}
                 <button
                   onClick={() =>
                     setExpandedOrderId(expandedOrderId === order.id ? null : order.id)
@@ -139,7 +154,6 @@ export default function AdminOrders() {
                   </div>
                 </button>
 
-                {/* Detalles expandidos */}
                 {expandedOrderId === order.id && (
                   <div className="border-t border-gray-100 bg-gray-50 p-4 space-y-6">
                     {/* Fecha, estado, pago, envío */}
@@ -163,7 +177,7 @@ export default function AdminOrders() {
                       <div>
                         <p className="text-xs font-semibold text-gray-400 uppercase mb-1">Método de pago</p>
                         <Badge>
-                          {order.payment_method === 'transfer' ? 'Transferencia' : 'Mercado Pago'}
+                          {order.payment_method === 'transfer' ? 'Transferencia / Efectivo' : 'Mercado Pago'}
                         </Badge>
                       </div>
                       <div>
@@ -175,17 +189,6 @@ export default function AdminOrders() {
                         </Badge>
                       </div>
                     </div>
-
-                    {/* Datos de transferencia */}
-                    {order.payment_method === 'transfer' && (
-                      <div>
-                        <p className="text-xs font-semibold text-gray-400 uppercase mb-1">
-                          Datos de transferencia
-                        </p>
-                        <p className="text-sm">N° Comprobante: {order.transfer_receipt}</p>
-                        <p className="text-sm">N° Contacto: {order.contact_phone}</p>
-                      </div>
-                    )}
 
                     {/* Productos */}
                     <div>
@@ -225,40 +228,76 @@ export default function AdminOrders() {
                       </div>
                     </div>
 
-                    {/* Datos de envío */}
-                    {order.shipping_data && order.shipping_data.shipping_type !== 'pickup' && (
-                      <div>
-                        <p className="text-sm font-semibold mb-2">Datos de envío</p>
-                        <div className="bg-white rounded border border-gray-200 overflow-hidden">
-                          <Table>
-                            <TableBody>
-                              {[
-                                ['Nombre', order.shipping_data.nombre],
-                                ['Apellido', order.shipping_data.apellido],
-                                ['Teléfono', order.shipping_data.telefono],
-                                ['Dirección', order.shipping_data.direccion],
-                                ['Número', order.shipping_data.numero],
-                                ['Piso', order.shipping_data.piso],
-                                ['Ciudad', order.shipping_data.ciudad],
-                                ['Provincia', order.shipping_data.provincia],
-                                ['Código Postal', order.shipping_data.codigo_postal],
-                              ]
-                                .filter(([, v]) => v)
-                                .map(([label, value]) => (
-                                  <TableRow key={label}>
-                                    <TableCell className="text-xs font-semibold text-gray-400 bg-gray-50 w-32">
-                                      {label}
-                                    </TableCell>
-                                    <TableCell className="text-sm">{value}</TableCell>
-                                  </TableRow>
-                                ))}
-                            </TableBody>
-                          </Table>
+                    {order.shipping_data && (
+                      <div className="space-y-6">
+                        {/* Datos de Contacto */}
+                        <div>
+                          <p className="text-sm font-semibold mb-2">Datos de contacto</p>
+                          <div className="bg-white rounded border border-gray-200 overflow-hidden">
+                            <Table>
+                              <TableBody>
+                                {[
+                                  ['Nombre', order.shipping_data.contact?.nombre || order.shipping_data.nombre],
+                                  ['Apellido', order.shipping_data.contact?.apellido || order.shipping_data.apellido],
+                                  ['DNI / Identificación', order.shipping_data.contact?.dni || order.shipping_data.dni],
+                                  ['Email', order.user_email || order.shipping_data.contact?.email || order.shipping_data.email],
+                                  ['Teléfono', order.shipping_data.contact?.telefono || order.shipping_data.telefono],
+                                ]
+                                  .filter(([, v]) => v) // Filtra los que no existan
+                                  .map(([label, value]) => (
+                                    <TableRow key={label}>
+                                      <TableCell className="text-xs font-semibold text-gray-400 bg-gray-50 w-32">
+                                        {label}
+                                      </TableCell>
+                                      <TableCell className="text-sm">{value}</TableCell>
+                                    </TableRow>
+                                  ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </div>
+
+                        {/* Datos de Envío (Condicional) */}
+                        <div>
+                          <p className="text-sm font-semibold mb-2">Datos de envío</p>
+                          {order.shipping_data.shipping_type === 'pickup' ? (
+                            <div className="bg-gray-50 p-4 rounded-md border border-gray-200 flex items-center gap-3">
+                              <Store className="w-5 h-5 text-gray-500" />
+                              <div>
+                                <p className="text-sm font-medium text-gray-900">Retiro en sucursal local</p>
+                                <p className="text-xs text-gray-500">El cliente pasará a retirar el pedido en persona.</p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="bg-white rounded border border-gray-200 overflow-hidden">
+                              <Table>
+                                <TableBody>
+                                  {[
+                                    ['Dirección', order.shipping_data.address?.direccion || order.shipping_data.direccion || order.shipping_data.calle],
+                                    ['Número', order.shipping_data.address?.numero || order.shipping_data.numero],
+                                    ['Piso/Depto', order.shipping_data.address?.piso || order.shipping_data.piso],
+                                    ['Ciudad', order.shipping_data.address?.ciudad || order.shipping_data.ciudad],
+                                    ['Provincia', order.shipping_data.address?.provincia || order.shipping_data.provincia],
+                                    ['Código Postal', order.shipping_data.address?.codigo_postal || order.shipping_data.codigo_postal || order.shipping_data.cp],
+                                  ]
+                                    .filter(([, v]) => v)
+                                    .map(([label, value]) => (
+                                      <TableRow key={label}>
+                                        <TableCell className="text-xs font-semibold text-gray-400 bg-gray-50 w-32">
+                                          {label}
+                                        </TableCell>
+                                        <TableCell className="text-sm">{value}</TableCell>
+                                      </TableRow>
+                                    ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end pt-4">
                       <Button
                         size="sm"
                         variant="destructive"
