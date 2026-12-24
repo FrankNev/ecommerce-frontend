@@ -1,5 +1,6 @@
 import HomepageCarousel from '@/components/home/HomepageCarousel';
 import BrandCard from '@/components/home/BrandCard';
+import CategoryCard from '@/components/home/CategoryCard';
 import FeaturesSection from '@/components/home/FeaturesSection';
 import FAQSection from '@/components/home/FAQSection';
 import ProductCarousel from '@/components/products/ProductCarousel';
@@ -8,7 +9,7 @@ import {
   CarouselContent,
   CarouselItem,
 } from '@/components/ui/carousel';
-import { getMostPurchased, getActivePromotionsWithProducts } from '@/lib/homeService';
+import { getMostPurchased, getActivePromotionsWithProducts, getCategories } from '@/lib/homeService';
 
 export const metadata = {
   title: 'Inicio',
@@ -54,9 +55,10 @@ const BRANDS = [
 ];
 
 export default async function HomePage() {
-  const [mostPurchased, activePromos] = await Promise.all([
+  const [mostPurchased, activePromos, categories] = await Promise.all([
     getMostPurchased(),
-    getActivePromotionsWithProducts()
+    getActivePromotionsWithProducts(),
+    getCategories()
   ]);
 
   const globalPromoSlides = activePromos
@@ -111,6 +113,22 @@ export default async function HomePage() {
           </div>
         </div>
 
+      )}
+
+      {/* Categorías */}
+      {categories && categories.length > 0 && (
+        <section className="max-w-8xl mx-auto lg:mx-8 px-4 pb-8 lg:px-8">
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">Explorá por categoría</h2>
+          <Carousel opts={{ align: "start", loop: true }}>
+            <CarouselContent className="ml-0 pb-2">
+              {categories.map(category => (
+                <CarouselItem key={category.id || category._id} className="px-3 basis-auto min-w-fit">
+                  <CategoryCard category={category} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+        </section>
       )}
 
       {/* Marcas */}
