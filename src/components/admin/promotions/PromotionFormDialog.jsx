@@ -7,41 +7,44 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, } from '@/components/ui/dialog';
 import ProductSearchMultiselect from './ProductSearchMultiselect';
 import ExcludedBrandsInput from './ExcludedBrandsInput';
 import {
-  EMPTY_FORM, TYPE_LABELS, DISCOUNT_LABELS,
-  toLocalDatetimeInput, localDatetimeInputToUTC,
+  EMPTY_FORM, TYPE_LABELS, DISCOUNT_LABELS, toLocalDatetimeInput,
+  localDatetimeInputToUTC,
 } from './constants';
+import { uploadImageDirectly } from '@/lib/uploadService';
 
 export default function PromotionFormDialog({ open, onClose, onSave, editingPromotion, categories }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
   const [useSchedule, setUseSchedule] = useState(false);
 
   useEffect(() => {
     if (editingPromotion) {
       const conditions = editingPromotion.conditions || {};
       setForm({
-        name:          editingPromotion.name || '',
-        description:   editingPromotion.description || '',
-        type:          editingPromotion.type || 'GLOBAL',
+        name: editingPromotion.name || '',
+        description: editingPromotion.description || '',
+        type: editingPromotion.type || 'GLOBAL',
         discount_type: editingPromotion.discount_type || 'PERCENTAGE',
-        value:         editingPromotion.value || '',
-        start_date:    toLocalDatetimeInput(editingPromotion.start_date),
-        end_date:      toLocalDatetimeInput(editingPromotion.end_date),
-        priority:      editingPromotion.priority || 0,
-        is_active:     editingPromotion.is_active !== false && editingPromotion.is_active !== 0,
+        value: editingPromotion.value || '',
+        start_date: toLocalDatetimeInput(editingPromotion.start_date),
+        end_date: toLocalDatetimeInput(editingPromotion.end_date),
+        priority: editingPromotion.priority || 0,
+        is_active: editingPromotion.is_active !== false && editingPromotion.is_active !== 0,
         conditions: {
-          min_purchase:        conditions.min_purchase || '',
+          min_purchase: conditions.min_purchase || '',
           excluded_categories: conditions.excluded_categories || [],
-          excluded_brands:     conditions.excluded_brands || [],
+          excluded_brands: conditions.excluded_brands || [],
         },
         product_ids: editingPromotion.product_ids || [],
+        color: editingPromotion.color || '#da1212',
+        image_url: editingPromotion.image_url || '',
       });
+      setImageFile(null);
       setUseSchedule(!!(editingPromotion.start_date || editingPromotion.end_date));
     } else {
       setForm(EMPTY_FORM);
@@ -69,18 +72,27 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
     setLoading(true);
     try {
       const conditions = {};
-      if (form.conditions.min_purchase)              conditions.min_purchase        = Number(form.conditions.min_purchase);
+      if (form.conditions.min_purchase) conditions.min_purchase = Number(form.conditions.min_purchase);
       if (form.conditions.excluded_categories?.length) conditions.excluded_categories = form.conditions.excluded_categories;
-      if (form.conditions.excluded_brands?.length)   conditions.excluded_brands     = form.conditions.excluded_brands;
+      if (form.conditions.excluded_brands?.length) conditions.excluded_brands = form.conditions.excluded_brands;
+
+      let finalImageUrl = form.image_url;
+
+      if (imageFile) {
+        const uploadResult = await uploadImageDirectly(imageFile, 'Ecommerce/promotions');
+        finalImageUrl = uploadResult.url;
+      }
 
       await onSave({
         ...form,
-        value:      Number(form.value),
-        priority:   Number(form.priority),
+        value: Number(form.value),
+        priority: Number(form.priority),
         start_date: useSchedule && form.start_date ? localDatetimeInputToUTC(form.start_date) : null,
-        end_date:   useSchedule && form.end_date   ? localDatetimeInputToUTC(form.end_date)   : null,
+        end_date: useSchedule && form.end_date ? localDatetimeInputToUTC(form.end_date) : null,
         conditions: Object.keys(conditions).length > 0 ? conditions : null,
         product_ids: form.type === 'SPECIFIC' ? form.product_ids : null,
+        color: form.color,
+        image_url: finalImageUrl,
       }, editingPromotion?.id);
 
       onClose();
@@ -93,7 +105,7 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="lg:min-w-2xl w-full max-h-[95vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editingPromotion ? 'Editar promoción' : 'Nueva promoción'}</DialogTitle>
         </DialogHeader>
@@ -124,11 +136,55 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
             </div>
           </div>
 
+          {/* Apariencia y Banner */}
+          <div className="space-y-4">
+            <Label>Apariencia en la tienda</Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="promo-color" className="text-xs text-gray-500">Color distintivo</Label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="promo-color"
+                    type="color"
+                    value={form.color}
+                    onChange={e => set('color', e.target.value)}
+                    className="w-10 h-10 p-0 border-0 rounded cursor-pointer"
+                  />
+                  <Input
+                    value={form.color}
+                    onChange={e => set('color', e.target.value)}
+                    placeholder="#000000"
+                    className="uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs text-gray-500">Banner para el Carrusel</Label>
+                <div className="space-y-2">
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    onChange={e => setImageFile(e.target.files[0])}
+                    className="text-xs"
+                  />
+                  <div className="text-center text-xs text-gray-400">O ingresa una URL:</div>
+                  <Input
+                    value={form.image_url}
+                    onChange={e => set('image_url', e.target.value)}
+                    placeholder="https://ejemplo.com/banner.jpg"
+                    disabled={!!imageFile}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
           <Separator />
 
           {/* Alcance */}
           <div className="space-y-3">
-            <Label>Alcance de la promoción</Label>
+            <Label>Alcance de la promoción *</Label>
             <div className="grid grid-cols-2 gap-3">
               {['GLOBAL', 'SPECIFIC'].map(t => {
                 const { icon: Icon, label, color: _ } = TYPE_LABELS[t];
@@ -138,9 +194,8 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
                     key={t}
                     type="button"
                     onClick={() => set('type', t)}
-                    className={`flex items-center gap-3 p-4 rounded-xl border-2 transition text-left ${
-                      isSelected ? 'border-black bg-gray-50' : 'border-gray-200 hover:border-gray-300'
-                    }`}
+                    className={`flex items-center gap-3 p-4 rounded-xl border-2 transition text-left ${isSelected ? 'border-black bg-gray-50' : 'border-gray-200 hover:border-gray-300'
+                      }`}
                   >
                     <Icon size={18} className={isSelected ? 'text-black' : 'text-gray-400'} />
                     <div>
@@ -178,9 +233,8 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
                     key={dt}
                     type="button"
                     onClick={() => set('discount_type', dt)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 transition text-sm font-semibold ${
-                      isSelected ? 'border-black bg-gray-50 text-black' : 'border-gray-200 text-gray-500 hover:border-gray-300'
-                    }`}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 transition text-sm font-semibold ${isSelected ? 'border-black bg-gray-50 text-black' : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                      }`}
                   >
                     <Icon size={14} />
                     {dt === 'PERCENTAGE' ? 'Porcentaje' : 'Monto fijo'}
@@ -247,11 +301,6 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
                     <Input id="end-date" type="datetime-local" value={form.end_date} onChange={e => set('end_date', e.target.value)} />
                   </div>
                 </div>
-                <p className="text-xs text-gray-400 flex items-center gap-1">
-                  <Calendar size={11} />
-                  Las horas se interpretan en tu zona horaria local
-                  {' '}({Intl.DateTimeFormat().resolvedOptions().timeZone}) y se guardan en UTC.
-                </p>
               </div>
             )}
           </div>
@@ -283,11 +332,10 @@ export default function PromotionFormDialog({ open, onClose, onSave, editingProm
                         key={cat.id}
                         type="button"
                         onClick={() => toggleExcludedCategory(cat.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
-                          isExcluded
-                            ? 'bg-red-50 border-red-200 text-red-600 line-through'
-                            : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-400'
-                        }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${isExcluded
+                          ? 'bg-red-50 border-red-200 text-red-600 line-through'
+                          : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-400'
+                          }`}
                       >
                         {cat.name}
                       </button>
