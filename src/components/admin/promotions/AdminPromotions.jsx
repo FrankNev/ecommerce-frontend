@@ -6,19 +6,19 @@ import { Plus, Zap } from 'lucide-react';
 import { ecommerceAPI } from '@/lib/axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import PromotionStatsRow  from './PromotionStatsRow';
-import PromotionCard      from './PromotionCard';
+import PromotionStatsRow from './PromotionStatsRow';
+import PromotionCard from './PromotionCard';
 import PromotionFormDialog from './PromotionFormDialog';
-import PricePreviewDialog  from './PricePreviewDialog';
+import PricePreviewDialog from './PricePreviewDialog';
 
 export default function AdminPromotions() {
-  const [promotions, setPromotions]       = useState([]);
-  const [categories, setCategories]       = useState([]);
-  const [loading, setLoading]             = useState(true);
-  const [formOpen, setFormOpen]           = useState(false);
-  const [editingPromotion, setEditing]    = useState(null);
-  const [previewPromo, setPreviewPromo]   = useState(null);
-  const [expandedId, setExpandedId]       = useState(null);
+  const [promotions, setPromotions] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingPromotion, setEditing] = useState(null);
+  const [previewPromo, setPreviewPromo] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
 
   useEffect(() => { fetchAll(); }, []);
 
@@ -74,7 +74,7 @@ export default function AdminPromotions() {
     }
   };
 
-  const openNew  = () => { setEditing(null); setFormOpen(true); };
+  const openNew = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (promo) => { setEditing(promo); setFormOpen(true); };
   const closeForm = () => { setFormOpen(false); setEditing(null); };
 
