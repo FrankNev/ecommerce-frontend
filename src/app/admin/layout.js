@@ -16,7 +16,7 @@ export default function AdminLayout({ children }) {
         <AdminSidebar />
 
         {/* Contenido principal */}
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto mt-4">
           {children}
         </main>
       </div>
