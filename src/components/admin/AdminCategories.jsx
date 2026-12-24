@@ -19,7 +19,7 @@ export default function AdminCategories() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isEditingId, setIsEditingId] = useState(null);
-  const [categoryForm, setCategoryForm] = useState({ name: '', description: '' });
+  const [categoryForm, setCategoryForm] = useState({ name: '', description: '', image: '' });
 
   useEffect(() => {
     fetchCategories();
@@ -106,6 +106,7 @@ export default function AdminCategories() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-16">Imagen</TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Descripción</TableHead>
                 <TableHead>Acciones</TableHead>
@@ -114,6 +115,13 @@ export default function AdminCategories() {
             <TableBody>
               {categories.map(cat => (
                 <TableRow key={cat.id}>
+                  <TableCell>
+                    {cat.image ? (
+                      <img src={cat.image} alt={cat.name} className="w-10 h-10 object-contain rounded-md bg-gray-50 border" />
+                    ) : (
+                      <div className="w-10 h-10 bg-gray-100 border rounded-md" />
+                    )}
+                  </TableCell>
                   <TableCell className="font-medium">{cat.name}</TableCell>
                   <TableCell className="text-gray-500">{cat.description}</TableCell>
                   <TableCell>
@@ -167,6 +175,15 @@ export default function AdminCategories() {
                 placeholder="Descripción de la categoría..."
                 rows={3}
                 className="w-full border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black resize-none"
+              />
+            </div>
+            <div>
+              <Label htmlFor="image">Imagen</Label>
+              <Input
+                id="image"
+                value={categoryForm.image || ''}
+                onChange={(e) => setCategoryForm({ ...categoryForm, image: e.target.value })}
+                placeholder="Insertar URL de la imagen"
               />
             </div>
           </div>
