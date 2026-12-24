@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AdminGuard from '@/components/auth/AdminGuard';
 import ImageVariantMapper from '@/components/admin/ImageVariantMapper';
+import { uploadImageDirectly } from '@/lib/uploadService';
 
 const genId = () => Math.random().toString(36).slice(2, 10);
 
@@ -110,6 +111,7 @@ export default function NewProductPage() {
       const next = prev.filter((_, i) => i !== idx);
       return next.map((p, i) => ({ ...p, key: String(i) }));
     });
+
     setImageVariantMap(prev => {
       const next = {};
       Object.entries(prev).forEach(([k, v]) => {
@@ -123,55 +125,87 @@ export default function NewProductPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    try {
-      const formData = new FormData();
-      formData.append('name', form.name);
-      formData.append('description', form.description);
-      formData.append('category_id', form.category_id);
-      formData.append('brand', form.brand);
 
-      if (!hasVariants) {
-        formData.append('price', form.price);
-        formData.append('stock', form.stock);
-      } else {
-        formData.append('price', Math.min(...variants.map(v => Number(v.price) || 0)));
-        formData.append('stock', 0);
+    if (!form.name.trim()) return toast.error('El nombre es obligatorio');
+    if (!form.category_id) return toast.error('La categoría es obligatoria');
+    if (images.length === 0) return toast.error('Debe incluir al menos una imagen del producto');
+
+    let finalPrice = Number(form.price);
+    let finalStock = Number(form.stock);
+
+    if (hasVariants && variants.length > 0) {
+      // Stock total sumando el de las variantes
+      finalStock = variants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
+      
+      // Auto-calcula precio buscando la variante más barata
+      const validPrices = variants.map(v => Number(v.price)).filter(p => !isNaN(p) && p > 0);
+      if (validPrices.length === 0) {
+        return toast.error('Las variantes deben tener al menos un precio válido');
+      }
+      finalPrice = Math.min(...validPrices);
+      
+    } else {
+      if (!finalPrice || finalPrice <= 0) {
+        return toast.error('El precio es obligatorio para un producto sin variantes');
+      }
+    }
+
+    setLoading(true);
+    
+    try {
+      const new_images_payload = [];
+      for (let i = 0; i < images.length; i++) {
+        const file = images[i];
+        const uploadResult = await uploadImageDirectly(file, 'Ecommerce/products');
+        
+        new_images_payload.push({
+          url: uploadResult.url,
+          public_id: uploadResult.public_id,
+          clientIds: imageVariantMap[i] || []
+        });
       }
 
       const attributesObj = {};
-      attributes.forEach(({ key, value }) => {
-        if (key.trim()) attributesObj[key.trim()] = value.trim();
-      });
-      formData.append('attributes', JSON.stringify(attributesObj));
-
-      if (hasVariants) {
-        const formattedVariants = variants.map(v => ({
-          clientId: v.clientId,
-          name: v.name,
-          price: Number(v.price),
-          stock: Number(v.stock),
-          attributes: Object.fromEntries(
-            v.attributes.filter(a => a.key.trim()).map(a => [a.key.trim(), a.value.trim()])
-          ),
-        }));
-        formData.append('variants', JSON.stringify(formattedVariants));
-      }
-
-      if (hasVariants) {
-        formData.append('image_variant_map', JSON.stringify(imageVariantMap));
-      }
-
-      images.forEach(img => formData.append('images', img));
-
-      await ecommerceAPI.post('/api/products', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      attributes.forEach(attr => {
+        if (attr.key.trim() && attr.value.trim()) {
+          attributesObj[attr.key.trim()] = attr.value.trim();
+        }
       });
 
-      toast.success('Producto creado correctamente');
+      const formattedVariants = variants.map(variant => {
+        const variantAttrsObj = {};
+        if (Array.isArray(variant.attributes)) {
+          variant.attributes.forEach(attr => {
+            if (attr.key.trim() && attr.value.trim()) {
+              variantAttrsObj[attr.key.trim()] = attr.value.trim();
+            }
+          });
+        }
+        return {
+          ...variant,
+          attributes: variantAttrsObj
+        };
+      });
+
+      const payload = {
+        name: form.name,
+        description: form.description,
+        price: finalPrice,
+        stock: finalStock,
+        category_id: form.category_id,
+        brand: form.brand,
+        attributes: JSON.stringify(attributesObj),
+        variants: JSON.stringify(formattedVariants),
+        new_images: JSON.stringify(new_images_payload)
+      };
+
+      await ecommerceAPI.post('api/products', payload);
+
+      toast.success('Producto creado exitosamente');
       router.push('/admin/products');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Error al crear producto');
+      const errorMsg = error.response?.data?.message || error.message || 'Ocurrió un error al guardar el producto';
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -244,11 +278,11 @@ export default function NewProductPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div className="space-y-1">
                     <Label htmlFor="price">Precio *</Label>
-                    <Input id="price" type="number" name="price" value={form.price} onChange={handleChange} required min="0" placeholder="999999" />
+                    <Input id="price" type="number" name="price" value={form.price} onChange={handleChange} required min="0" placeholder="Ingrese el precio" />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="stock">Stock *</Label>
-                    <Input id="stock" type="number" name="stock" value={form.stock} onChange={handleChange} required min="0" placeholder="10" />
+                    <Input id="stock" type="number" name="stock" value={form.stock} onChange={handleChange} required min="0" placeholder="Ingrese el stock" />
                   </div>
                 </div>
               )}
@@ -310,7 +344,7 @@ export default function NewProductPage() {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                       <div className="space-y-1">
                         <Label>Precio *</Label>
-                        <Input type="number" placeholder="999999" value={variant.price}
+                        <Input type="number" placeholder="Ingrese el precio" value={variant.price}
                           onChange={(e) => updateVariant(variant.clientId, 'price', e.target.value)} />
                       </div>
                       <div className="space-y-1">
